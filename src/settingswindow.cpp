@@ -3,7 +3,6 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
-#include <QCoreApplication>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QIcon>
@@ -20,12 +19,6 @@
 #include "shortcuts.h"
 
 namespace {
-
-// The command names are MainWindow's menu texts, translated where the menus
-// translate them.
-QString translatedName(const QString &name) {
-  return QCoreApplication::translate("MainWindow", name.toUtf8().constData());
-}
 
 // One rounded group of rows, as a grouped SwiftUI Form draws a Section.
 QFrame *addSection(QVBoxLayout *column, const QString &title) {
@@ -88,12 +81,12 @@ QWidget *shortcutsPane() {
   column->setContentsMargins(20, 16, 20, 8);
   column->setSpacing(6);
 
-  QString currentMenu;
+  QString currentSection;
   QVBoxLayout *rows = nullptr;
   for (const ShortcutCommand &entry : Shortcuts::commands()) {
-    if (entry.menu != currentMenu) {
-      currentMenu = entry.menu;
-      QFrame *group = addSection(column, translatedName(entry.menu));
+    if (entry.section != currentSection) {
+      currentSection = entry.section;
+      QFrame *group = addSection(column, entry.section);
       rows = static_cast<QVBoxLayout *>(group->layout());
     } else {
       auto *divider = new QFrame;
@@ -104,7 +97,7 @@ QWidget *shortcutsPane() {
     auto *row = new QWidget;
     auto *rowLayout = new QHBoxLayout(row);
     rowLayout->setContentsMargins(0, 6, 0, 6);
-    rowLayout->addWidget(new QLabel(translatedName(entry.name)), 1);
+    rowLayout->addWidget(new QLabel(entry.title), 1);
     rowLayout->addWidget(shortcutRecorder(entry.name, row));
     rows->addWidget(row);
   }

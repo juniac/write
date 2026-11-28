@@ -245,12 +245,9 @@ void pastePlainText(QTextCursor &cursor, const QString &text) {
         replaceSelection(cursor, text);
 }
 
-void smartReturn(QTextCursor &cursor, bool softBreak, bool insideFence) {
-    if (softBreak || insideFence) {
-        replaceSelection(cursor, QStringLiteral("\n"));
-        return;
-    }
-
+// Lists, numbers and quotes carry on, and an empty item ends them. False on
+// any other line, where the caller's own break applies.
+static bool continueListItem(QTextCursor &cursor) {
     // Only the lines involved are read; a copy of the whole text costs as
     // much as the document is long.
     QTextDocument *document = cursor.document();
@@ -259,18 +256,43 @@ void smartReturn(QTextCursor &cursor, bool softBreak, bool insideFence) {
     const QString line = textBetween(document, start, position);
     static const QRegularExpression item(QStringLiteral("^(\\s*)([-+*]|\\d+[.)]|>+)\\s+(.*)$"));
     const QRegularExpressionMatch match = item.match(line);
-    if (match.hasMatch()) {
-        if (match.captured(3).isEmpty()) {
-            replaceRange(cursor, start, position, QStringLiteral("\n"));
-        } else {
-            QString marker = match.captured(2);
-            if (marker.at(0).isDigit())
-                marker = QString::number(marker.chopped(1).toInt() + 1) + marker.back();
-            replaceSelection(cursor, QLatin1Char('\n') + match.captured(1) + marker + QLatin1Char(' '));
-        }
+    if (!match.hasMatch())
+        return false;
+    if (match.captured(3).isEmpty()) {
+        replaceRange(cursor, start, position, QStringLiteral("\n"));
+    } else {
+        QString marker = match.captured(2);
+        if (marker.at(0).isDigit())
+            marker = QString::number(marker.chopped(1).toInt() + 1) + marker.back();
+        replaceSelection(cursor, QLatin1Char('\n') + match.captured(1) + marker + QLatin1Char(' '));
+    }
+    return true;
+}
+
+void lineReturn(QTextCursor &cursor, bool insideFence) {
+  if (insideFence || !continueListItem(cursor))
+    replaceSelection(cursor, QStringLiteral("\n"));
+}
+
+void insertThematicBreak(QTextCursor &cursor) {
+  QTextDocument *document = cursor.document();
+  const int selectionStart = cursor.selectionStart();
+  const QString head = textBetween(document, lineStart(document, selectionStart), selectionStart);
+  // "---" right under a line of text makes that line a heading, so the rule
+  // stands apart from text above it by a blank line.
+  const QString rule = QStringLiteral("\n---\n");
+  replaceSelection(cursor, isBlank(head) ? rule : QLatin1Char('\n') + rule);
+}
+
+void smartReturn(QTextCursor &cursor, bool softBreak, bool insideFence) {
+    if (softBreak || insideFence) {
+        replaceSelection(cursor, QStringLiteral("\n"));
         return;
     }
+    if (continueListItem(cursor))
+        return;
 
+    QTextDocument *document = cursor.document();
     // A new paragraph stands apart from the one above it by a blank line,
     // which is the second break here. A line that is already blank has
     // nothing to stand apart from, so that break would only be a gap nobody

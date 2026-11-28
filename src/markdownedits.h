@@ -48,9 +48,14 @@ void insertLink(QTextCursor &cursor, const QString &clipboardUrl);
 bool pasteUrlAsLink(QTextCursor &cursor, const QString &clipboardUrl);
 void pastePlainText(QTextCursor &cursor, const QString &text);
 
-// Return: lists, numbers and quotes carry on, an empty item ends them, and a
+// Cmd+Return: lists, numbers and quotes carry on, an empty item ends them, and a
 // paragraph ends with a blank line. Inside fenced code each line is its own.
 void smartReturn(QTextCursor &cursor, bool softBreak, bool insideFence);
+// A single line break, carrying lists, numbers and quotes on as smartReturn
+// does.
+void lineReturn(QTextCursor &cursor, bool insideFence);
+// A "---" rule on a line of its own.
+void insertThematicBreak(QTextCursor &cursor);
 
 // Backspace right after a paragraph break takes the whole break. False when
 // there is none to take and the editor's own Backspace should run.

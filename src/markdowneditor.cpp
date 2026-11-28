@@ -12,6 +12,7 @@
 
 #include "backend.h"
 #include "markdownedits.h"
+#include "shortcuts.h"
 #include "markdownhighlighter.h"
 #include "plaintextlayout.h"
 
@@ -192,6 +193,27 @@ void MarkdownEditor::insertLink() {
     setTextCursor(cursor);
 }
 
+// The Return Key commands in Settings: a line break, a paragraph break, and a
+// rule. Inside fenced code a rule is only a line break.
+bool MarkdownEditor::runTypingCommand(QKeyEvent *event) {
+  // The keypad's Enter counts as Return, as Settings records Return.
+  const Qt::Key key = event->key() == Qt::Key_Enter ? Qt::Key_Return : Qt::Key(event->key());
+  const QKeySequence pressed(QKeyCombination(event->modifiers() & ~Qt::KeypadModifier, key));
+  const QString command = Shortcuts::shared().commandFor(pressed);
+  if (!Shortcuts::isTypingCommand(command))
+    return false;
+  QTextCursor cursor = textCursor();
+  const bool insideFence = m_backend->insideFence(cursor.position());
+  if (command == QStringLiteral("Paragraph Break"))
+    MarkdownEdits::smartReturn(cursor, false, insideFence);
+  else if (command == QStringLiteral("Horizontal Rule") && !insideFence)
+    MarkdownEdits::insertThematicBreak(cursor);
+  else
+    MarkdownEdits::lineReturn(cursor, insideFence);
+  setTextCursor(cursor);
+  return true;
+}
+
 void MarkdownEditor::keyPressEvent(QKeyEvent *event) {
     const Qt::KeyboardModifiers modifiers = event->modifiers();
     const bool command = modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
@@ -203,12 +225,16 @@ void MarkdownEditor::keyPressEvent(QKeyEvent *event) {
         moveCaretVisibly(event->matches(QKeySequence::MoveToNextChar) ? 1 : -1);
         return;
     }
+    if (runTypingCommand(event))
+        return;
     switch (event->key()) {
     case Qt::Key_Return:
     case Qt::Key_Enter:
+        // A Return no command took is still a plain line break, never the
+        // line separator QTextEdit writes for Shift+Return.
         if (command)
             break;
-        MarkdownEdits::smartReturn(cursor, shift, m_backend->insideFence(cursor.position()));
+        MarkdownEdits::lineReturn(cursor, m_backend->insideFence(cursor.position()));
         setTextCursor(cursor);
         return;
     case Qt::Key_Backspace:

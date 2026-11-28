@@ -5,12 +5,13 @@
 #include <QList>
 #include <QObject>
 
-// A menu command whose key the writer can change in Settings. The name is
-// the English menu text: it keys the saved setting, and the Settings window
-// translates it for display.
+// A command whose key the writer can change in Settings. The name is the
+// English menu text and keys the saved setting; the section and title are
+// what the Settings window shows, translated.
 struct ShortcutCommand {
-  QString menu;
+  QString section;
   QString name;
+  QString title;
   QKeySequence defaultKeys;
 };
 
@@ -36,7 +37,10 @@ public:
 
   // False for a key without Cmd, Option, or Control, which would take a
   // letter away from the text, and for keys reserved by macOS or Write.
-  static bool isAssignable(const QKeySequence &keys);
+  // The Return Key commands may also take Return with any modifiers.
+  static bool isAssignable(const QString &command, const QKeySequence &keys);
+  // The Return Key commands, which the editor runs rather than a menu.
+  static bool isTypingCommand(const QString &command);
 
 signals:
   void changed();

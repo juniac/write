@@ -27,6 +27,7 @@ nonisolated enum MarkdownEdits {
   private static let listContinuation = try! NSRegularExpression(
     pattern: "^(\\s*)([-+*]|\\d+[.)]|>+)\\s+(.*)$")
   private static let listItem = try! NSRegularExpression(pattern: "^[ \\t]*(?:[-+*]|\\d+[.)])[ \\t]")
+  private static let headingMarker = try! NSRegularExpression(pattern: "^#{1,6}(?:[ \\t]+|$)")
   private static let rule = try! NSRegularExpression(pattern: "^ {0,3}([-*])([ \\t]*\\1){2,}[ \\t]*$")
 
   // MARK: - Reading the text
@@ -212,6 +213,29 @@ nonisolated enum MarkdownEdits {
       return replace(text, from: start, to: end, with: inner, select: (0, utf16Length(inner)))
     }
     return replace(text, from: start, to: end, with: marker + selected + marker, select: (size, size + selectedLength))
+  }
+
+  // MARK: - Headings
+
+  /// Makes the line the selection starts on a heading of the level, changes
+  /// the level it has, or takes the marker off when it already has that
+  /// level. The selection stays on the text it was on.
+  static func toggleHeading(_ text: NSString, selection: NSRange, level: Int) -> TextEdit {
+    let start = lineStart(text, selection.location)
+    let line = lines(text, start, lineEnd(text, selection.location))
+    let oldMarker = headingMarker.firstMatch(in: line, range: NSRange(location: 0, length: utf16Length(line)))?.range
+    let oldLength = oldMarker?.length ?? 0
+    let hasLevel = oldMarker.map { (line as NSString).substring(with: $0).filter { $0 == "#" }.count == level } ?? false
+    let marker = hasLevel ? "" : String(repeating: "#", count: level) + " "
+    let markerLength = utf16Length(marker)
+
+    var edit = replace(text, from: start, to: start + oldLength, with: marker)
+    func moved(_ position: Int) -> Int {
+      position < start + oldLength ? start + markerLength : position + markerLength - oldLength
+    }
+    let from = moved(selection.location)
+    edit.selection = NSRange(location: from, length: moved(NSMaxRange(selection)) - from)
+    return edit
   }
 
   // MARK: - Return

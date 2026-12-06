@@ -7,6 +7,7 @@ nonisolated enum Command: String, CaseIterable, Sendable {
   case newWindow, open, save, saveAs, print, closeWindow
   case undo, redo, cut, copy, paste, selectAll, copyAsHTML, find, findAndReplace
   case bold, italic, strikethrough, link, deleteLine
+  case heading1, heading2, heading3
   case bigger, smaller, actualSize, fullScreen
   case minimize, zoom
   case lineBreak, paragraphBreak, horizontalRule
@@ -31,7 +32,7 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     switch self {
     case .newWindow, .open, .save, .saveAs, .print, .closeWindow: .file
     case .undo, .redo, .cut, .copy, .paste, .selectAll, .copyAsHTML, .find, .findAndReplace, .bold, .italic,
-      .strikethrough, .link, .deleteLine: .edit
+      .strikethrough, .link, .deleteLine, .heading1, .heading2, .heading3: .edit
     case .bigger, .smaller, .actualSize, .fullScreen: .view
     case .minimize, .zoom: .window
     case .lineBreak, .paragraphBreak, .horizontalRule: .returnKey
@@ -60,6 +61,7 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .strikethrough: L10n.strikethrough
     case .link: L10n.link
     case .deleteLine: L10n.deleteLine
+    case .heading1, .heading2, .heading3: L10n.heading(headingLevel ?? 1)
     case .bigger: L10n.bigger
     case .smaller: L10n.smaller
     case .actualSize: L10n.actualSize
@@ -69,6 +71,16 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .lineBreak: L10n.lineBreak
     case .paragraphBreak: L10n.paragraphBreak
     case .horizontalRule: L10n.horizontalRule
+    }
+  }
+
+  /// How many "#" the command's heading takes, or nil for any other command.
+  var headingLevel: Int? {
+    switch self {
+    case .heading1: 1
+    case .heading2: 2
+    case .heading3: 3
+    default: nil
     }
   }
 
@@ -99,6 +111,9 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .strikethrough: Shortcut("x", [.command, .shift])
     case .link: Shortcut("k", .command)
     case .deleteLine: Shortcut("delete", .command)
+    case .heading1: Shortcut("1", .command)
+    case .heading2: Shortcut("2", .command)
+    case .heading3: Shortcut("3", .command)
     case .bigger: Shortcut("=", .command)
     case .smaller: Shortcut("-", .command)
     case .actualSize: Shortcut("0", .command)

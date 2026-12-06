@@ -108,6 +108,10 @@ struct AppCommands: Commands {
       item(.italic) { $0?.textView.toggleWrap("*") }
       item(.strikethrough) { $0?.textView.toggleWrap("~~") }
       item(.link) { $0?.textView.insertLink() }
+      Divider()
+      item(.heading1) { $0?.textView.toggleHeading(level: 1) }
+      item(.heading2) { $0?.textView.toggleHeading(level: 2) }
+      item(.heading3) { $0?.textView.toggleHeading(level: 3) }
     }
     CommandGroup(replacing: .textFormatting) {}
     CommandGroup(replacing: .toolbar) {

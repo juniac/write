@@ -78,6 +78,18 @@ struct MarkdownEditsTests {
     #expect(applied(MarkdownEdits.deleteLines("one" as NSString, selection: caret(1)), to: "one") == "|")
   }
 
+  @Test func togglesHeadings() {
+    func toggled(_ text: String, _ selection: NSRange, level: Int) -> String {
+      applied(MarkdownEdits.toggleHeading(text as NSString, selection: selection, level: level), to: text)
+    }
+    #expect(toggled("one\ntwo", caret(5), level: 1) == "one\n# t|wo")
+    #expect(toggled("# title", caret(4), level: 2) == "## ti|tle")
+    #expect(toggled("## title", caret(1), level: 2) == "|title")
+    #expect(toggled("", caret(0), level: 3) == "### |")
+    #expect(toggled("#tag", caret(4), level: 1) == "# #tag|")
+    #expect(toggled("a word", NSRange(location: 2, length: 4), level: 1) == "# a [word]")
+  }
+
   @Test func returnBreaksTheLineAndCarriesListsOn() {
     #expect(applied(MarkdownEdits.lineReturn("one" as NSString, selection: caret(3), insideFence: false), to: "one") == "one\n|")
     #expect(applied(MarkdownEdits.lineReturn("- one" as NSString, selection: caret(5), insideFence: false), to: "- one") == "- one\n- |")

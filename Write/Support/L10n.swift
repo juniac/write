@@ -27,6 +27,7 @@ nonisolated enum L10n {
   static var italic: String { String(localized: "Italic") }
   static var strikethrough: String { String(localized: "Strikethrough") }
   static var link: String { String(localized: "Link") }
+  static func heading(_ level: Int) -> String { String(localized: "Heading \(level)") }
   static var bigger: String { String(localized: "Bigger") }
   static var smaller: String { String(localized: "Smaller") }
   static var actualSize: String { String(localized: "Actual Size") }

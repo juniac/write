@@ -278,6 +278,14 @@ final class EditorTextView: NSTextView, NSTextViewDelegate {
       span: document.emphasisSpan(at: NSMaxRange(selection), marker: marker)))
   }
 
+  /// Inside fenced code "#" is the code's own, so the line is left alone.
+  func toggleHeading(level: Int) {
+    window?.makeFirstResponder(self)
+    let selection = selectedRange()
+    guard !document.isInsideFence(selection.location) else { return }
+    apply(MarkdownEdits.toggleHeading(document.text, selection: selection, level: level))
+  }
+
   /// Links the selection, or a placeholder, to the URL on the clipboard.
   func insertLink() {
     window?.makeFirstResponder(self)

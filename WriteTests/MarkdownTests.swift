@@ -78,6 +78,23 @@ struct MarkdownEditsTests {
     #expect(applied(MarkdownEdits.deleteLines("one" as NSString, selection: caret(1)), to: "one") == "|")
   }
 
+  @Test func extendsTheSelectionByLines() {
+    func extended(_ text: String, _ selection: NSRange, up: Bool) -> String {
+      let range = MarkdownEdits.extendedLineSelection(text as NSString, selection: selection, up: up)
+      return applied(TextEdit(range: caret(0), replacement: "", selection: range), to: text)
+    }
+    let text = "one\ntwo\nthree"
+    #expect(extended(text, caret(5), up: false) == "one\n[two\n]three")
+    #expect(extended(text, caret(5), up: true) == "one\n[two\n]three")
+    #expect(extended(text, NSRange(location: 4, length: 4), up: false) == "one\n[two\nthree]")
+    #expect(extended(text, NSRange(location: 4, length: 4), up: true) == "[one\ntwo\n]three")
+    #expect(extended(text, NSRange(location: 2, length: 3), up: false) == "[one\ntwo\n]three")
+    #expect(extended(text, NSRange(location: 0, length: 13), up: true) == "[one\ntwo\nthree]")
+    #expect(extended(text, NSRange(location: 0, length: 13), up: false) == "[one\ntwo\nthree]")
+    #expect(extended("one\n", caret(4), up: true) == "[one\n]")
+    #expect(extended("", caret(0), up: false) == "|")
+  }
+
   @Test func movesLines() {
     func moved(_ text: String, _ selection: NSRange, up: Bool) -> String? {
       MarkdownEdits.moveLines(text as NSString, selection: selection, up: up).map { applied($0, to: text) }

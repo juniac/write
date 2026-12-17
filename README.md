@@ -128,6 +128,8 @@ Settings (`⌘,`) changes the key of any of them.
 - `⌥⌘F` opens find and replace.
 - `⌘B`, `⌘I`, and `⇧⌘X` toggle bold, italic, and strikethrough Markdown. `⌘K` inserts a link.
 - `Tab` and `⇧Tab` nest list items under the item above and lift them back out.
+- `⇧⌘↑` and `⇧⌘↓` select the whole line, then add the line above or below with
+  each press.
 - `⌥↑` and `⌥↓` move the line up and down, and `⇧⌥↑` and `⇧⌥↓` copy it. With a
   selection, they take every line it touches. `⌘Delete` deletes the line.
 - `Return` breaks the line, `⌘Return` ends the paragraph with a blank line,

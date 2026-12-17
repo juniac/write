@@ -299,6 +299,15 @@ nonisolated enum MarkdownEdits {
     return NSMaxRange(range) - contentsEnd
   }
 
+  /// The whole lines the selection touches or, when it already holds whole
+  /// lines, those and the next one above or below.
+  static func extendedLineSelection(_ text: NSString, selection: NSRange, up: Bool) -> NSRange {
+    let lines = text.lineRange(for: selection)
+    if lines != selection { return lines }
+    let next = text.lineRange(for: NSRange(location: up ? max(0, lines.location - 1) : NSMaxRange(lines), length: 0))
+    return NSUnionRange(lines, next)
+  }
+
   /// Trades the lines the selection touches with the line above or below,
   /// and keeps the same text selected. Each break stays where it is, as the
   /// last line may have none. Nil at the edge of the text.

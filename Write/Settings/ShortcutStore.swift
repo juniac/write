@@ -8,7 +8,7 @@ nonisolated enum Command: String, CaseIterable, Sendable {
   case undo, redo, cut, copy, paste, selectAll, copyAll, copyAsHTML, pasteIntoClaude, pasteIntoCodex
   case find, findAndReplace
   case bold, italic, strikethrough, link
-  case moveLineUp, moveLineDown, copyLineUp, copyLineDown, deleteLine
+  case selectLineUp, selectLineDown, moveLineUp, moveLineDown, copyLineUp, copyLineDown, deleteLine
   case heading1, heading2, heading3
   case bigger, smaller, actualSize, moreSidePadding, lessSidePadding, fullScreen
   case minimize, zoom
@@ -35,7 +35,8 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .newWindow, .open, .save, .saveAs, .print, .closeWindow: .file
     case .undo, .redo, .cut, .copy, .paste, .selectAll, .copyAll, .copyAsHTML, .pasteIntoClaude, .pasteIntoCodex,
       .find, .findAndReplace, .bold, .italic,
-      .strikethrough, .link, .moveLineUp, .moveLineDown, .copyLineUp, .copyLineDown, .deleteLine, .heading1, .heading2, .heading3: .edit
+      .strikethrough, .link, .selectLineUp, .selectLineDown, .moveLineUp, .moveLineDown, .copyLineUp, .copyLineDown,
+      .deleteLine, .heading1, .heading2, .heading3: .edit
     case .bigger, .smaller, .actualSize, .moreSidePadding, .lessSidePadding, .fullScreen: .view
     case .minimize, .zoom: .window
     case .lineBreak, .paragraphBreak, .horizontalRule: .returnKey
@@ -66,6 +67,8 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .italic: L10n.italic
     case .strikethrough: L10n.strikethrough
     case .link: L10n.link
+    case .selectLineUp: L10n.selectLineUp
+    case .selectLineDown: L10n.selectLineDown
     case .moveLineUp: L10n.moveLineUp
     case .moveLineDown: L10n.moveLineDown
     case .copyLineUp: L10n.copyLineUp
@@ -97,10 +100,10 @@ nonisolated enum Command: String, CaseIterable, Sendable {
   }
 
   /// The commands the editor runs rather than a menu: the Return Key
-  /// commands, and moving, copying, and deleting a line.
+  /// commands, and selecting, moving, copying, and deleting a line.
   var isTyping: Bool {
     switch self {
-    case .moveLineUp, .moveLineDown, .copyLineUp, .copyLineDown, .deleteLine: true
+    case .selectLineUp, .selectLineDown, .moveLineUp, .moveLineDown, .copyLineUp, .copyLineDown, .deleteLine: true
     default: section == .returnKey
     }
   }
@@ -130,6 +133,8 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .italic: Shortcut("i", .command)
     case .strikethrough: Shortcut("x", [.command, .shift])
     case .link: Shortcut("k", .command)
+    case .selectLineUp: Shortcut("up", [.command, .shift])
+    case .selectLineDown: Shortcut("down", [.command, .shift])
     case .moveLineUp: Shortcut("up", .option)
     case .moveLineDown: Shortcut("down", .option)
     case .copyLineUp: Shortcut("up", [.option, .shift])

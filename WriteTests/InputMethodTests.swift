@@ -60,6 +60,27 @@ struct InputMethodTests {
     #expect(document.storage.string == "one")
   }
 
+  @Test func selectsLinesWithShiftCommandArrows() throws {
+    let store = ShortcutStore.shared
+    guard store.shortcut(for: .selectLineDown) == Command.selectLineDown.defaultShortcut else { return }
+    let document = Document()
+    let view = EditorTextView(document: document)
+    let window = NSWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: true)
+    window.contentView = view
+    window.makeFirstResponder(view)
+    view.insertText("one\ntwo\nthree", replacementRange: NSRange(location: NSNotFound, length: 0))
+    view.setSelectedRange(NSRange(location: 1, length: 0))
+    let arrow = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+    let press = try #require(NSEvent.keyEvent(
+      with: .keyDown, location: .zero, modifierFlags: [.command, .shift, .function, .numericPad], timestamp: 0,
+      windowNumber: 0, context: nil, characters: arrow, charactersIgnoringModifiers: arrow, isARepeat: false,
+      keyCode: 125))
+    #expect(view.performKeyEquivalent(with: press))
+    #expect(view.selectedRange() == NSRange(location: 0, length: 4))
+    #expect(view.performKeyEquivalent(with: press))
+    #expect(view.selectedRange() == NSRange(location: 0, length: 8))
+  }
+
   @Test(arguments: [
     (Command.moveLineUp, "two\none"), (.moveLineDown, "one\ntwo"),
     (.copyLineUp, "one\ntwo\ntwo"), (.copyLineDown, "one\ntwo\ntwo"),

@@ -181,3 +181,9 @@ struct LocalizationTests {
     #expect(Bundle.main.localizations.count >= 51)
   }
 }
+
+struct LicenseTests {
+  @Test(arguments: License.allCases) func shipsInTheApp(license: License) {
+    #expect(license.text?.contains("Copyright") == true)
+  }
+}

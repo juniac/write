@@ -14,12 +14,10 @@ struct SettingsView: View {
         .tabItem {
           Label(L10n.shortcuts, systemImage: "keyboard")
         }
-      if AppUpdater.shared.isAvailable {
-        UpdatesPane()
-          .tabItem {
-            Label(L10n.updates, systemImage: "arrow.triangle.2.circlepath")
-          }
-      }
+      UpdatesPane()
+        .tabItem {
+          Label(L10n.updates, systemImage: "arrow.triangle.2.circlepath")
+        }
     }
     .frame(width: 520, height: 440)
   }
@@ -143,26 +141,36 @@ struct ShortcutsPane: View {
   }
 }
 
-/// Whether Write looks for new versions, and installs them, by itself.
+/// Whether Write looks for new versions, and installs them, by itself. Also
+/// the way to the licenses, which every copy has to carry, so the pane stays
+/// in a build that cannot update.
 struct UpdatesPane: View {
   private let updater = AppUpdater.shared
 
   var body: some View {
     Form {
-      Section {
-        Toggle(
-          L10n.checkAutomatically,
-          isOn: Binding(get: { updater.checksAutomatically }, set: { updater.setChecksAutomatically($0) }))
-        Toggle(
-          L10n.installAutomatically,
-          isOn: Binding(get: { updater.installsAutomatically }, set: { updater.setInstallsAutomatically($0) }))
-          .disabled(!updater.checksAutomatically)
+      if updater.isAvailable {
+        Section {
+          Toggle(
+            L10n.checkAutomatically,
+            isOn: Binding(get: { updater.checksAutomatically }, set: { updater.setChecksAutomatically($0) }))
+          Toggle(
+            L10n.installAutomatically,
+            isOn: Binding(get: { updater.installsAutomatically }, set: { updater.setInstallsAutomatically($0) }))
+            .disabled(!updater.checksAutomatically)
+        }
+        Section {
+          HStack {
+            Spacer()
+            Button(L10n.checkForUpdates) { updater.checkForUpdates() }
+              .disabled(!updater.canCheckForUpdates)
+          }
+        }
       }
       Section {
         HStack {
           Spacer()
-          Button(L10n.checkForUpdates) { updater.checkForUpdates() }
-            .disabled(!updater.canCheckForUpdates)
+          LicensesButton()
         }
       }
     }

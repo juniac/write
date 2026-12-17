@@ -50,7 +50,7 @@ Security.
 Write updates itself through Sparkle. The app reads
 `https://oeoe.io/release/write-appcast.xml` and installs only what is signed with
 the private key that matches its public key. A build without a public key has no
-updater: no menu item, no Settings pane, and no checks.
+updater: no menu item, no update settings, and no checks.
 
 The private key is in the login keychain of the Mac that makes the releases,
 under the account `io.oeoe.macos.write`. The public key is the

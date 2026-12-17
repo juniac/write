@@ -86,7 +86,10 @@ struct AppCommands: Commands {
   }
 
   var body: some Commands {
-    CommandGroup(after: .appInfo) { UpdateItem() }
+    CommandGroup(after: .appInfo) {
+      UpdateItem()
+      LicensesButton()
+    }
     CommandGroup(replacing: .newItem) {
       item(.newWindow, needsDocument: false) { _ in windows.newWindow() }
       item(.open, needsDocument: false) { _ in windows.showOpenPanel() }

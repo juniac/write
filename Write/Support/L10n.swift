@@ -52,6 +52,7 @@ nonisolated enum L10n {
   static var checkForUpdates: String { String(localized: "Check for Updates…") }
   static var checkAutomatically: String { String(localized: "Check for updates automatically") }
   static var installAutomatically: String { String(localized: "Install updates automatically") }
+  static var licenses: String { String(localized: "Licenses") }
   static var appearance: String { String(localized: "Appearance") }
   static var fullWidth: String { String(localized: "Full Width") }
   static var sidePadding: String { String(localized: "Side Padding") }

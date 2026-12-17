@@ -30,7 +30,8 @@ final class WriteApplication: NSApplication {
 }
 
 /// The app's scenes: document windows are AppKit windows the window manager
-/// opens, so the only scene is Settings, which also carries the menu bar.
+/// opens, so the only scenes are Settings, which also carries the menu bar,
+/// and the licenses.
 struct WriteApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
@@ -39,5 +40,12 @@ struct WriteApp: App {
       SettingsView()
     }
     .commands { AppCommands() }
+    // Opened only on request: not at launch, not from the last session, and
+    // without the Window menu item SwiftUI would add.
+    Window(L10n.licenses, id: LicensesView.windowID) { LicensesView() }
+      .defaultSize(width: 520, height: 480)
+      .defaultLaunchBehavior(.suppressed)
+      .restorationBehavior(.disabled)
+      .commandsRemoved()
   }
 }

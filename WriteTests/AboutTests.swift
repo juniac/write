@@ -13,4 +13,13 @@ struct AboutTests {
     #expect(labels[name + 1].contains(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"))
     NSApp.windows.filter { $0.contentView?.subviews.first is NSStackView }.forEach { $0.close() }
   }
+
+  @Test func opensTheLicensesFromTheAppMenu() async throws {
+    func licensesWindow() -> NSWindow? { NSApp.windows.first { $0.isVisible && $0.title == L10n.licenses } }
+    #expect(licensesWindow() == nil)
+    let menu = try #require(NSApp.mainMenu?.items.first?.submenu)
+    menu.performActionForItem(at: try #require(menu.items.firstIndex { $0.title == L10n.licenses }))
+    for _ in 0..<50 where licensesWindow() == nil { try await Task.sleep(for: .milliseconds(20)) }
+    try #require(licensesWindow()).close()
+  }
 }

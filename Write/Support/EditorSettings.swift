@@ -19,6 +19,8 @@ final class EditorSettings {
   static let columnDidChange = Notification.Name("EditorSettingsColumnDidChange")
   static let defaultSidePaddingPoints = 24.0
   static let sidePaddingRangePoints = 0.0...240.0
+  /// How far one press of More or Less Side Padding moves it.
+  static let sidePaddingStepPoints = 8.0
   static let fontSizeRangePoints = 10.0...60.0
   private static let textScaleKey = "text.zoom"
   private static let fontKey = "editor.font"
@@ -137,6 +139,9 @@ final class EditorSettings {
     UserDefaults.standard.set(padding, forKey: EditorSettings.sidePaddingKey)
     NotificationCenter.default.post(name: EditorSettings.columnDidChange, object: self)
   }
+
+  func increaseSidePadding() { setSidePadding(points: sidePaddingPoints + EditorSettings.sidePaddingStepPoints) }
+  func decreaseSidePadding() { setSidePadding(points: sidePaddingPoints - EditorSettings.sidePaddingStepPoints) }
 
   func setFont(named name: String) {
     guard EditorSettings.installedFontNames.contains(name), name != fontName else { return }

@@ -120,6 +120,9 @@ struct AppCommands: Commands {
       item(.actualSize) { _ in settings.resetTextSize() }
       FontPicker()
       Divider()
+      item(.moreSidePadding) { _ in settings.increaseSidePadding() }
+      item(.lessSidePadding) { _ in settings.decreaseSidePadding() }
+      Divider()
       FullScreenItem()
     }
     CommandGroup(replacing: .sidebar) {}

@@ -8,7 +8,7 @@ nonisolated enum Command: String, CaseIterable, Sendable {
   case undo, redo, cut, copy, paste, selectAll, copyAsHTML, find, findAndReplace
   case bold, italic, strikethrough, link, deleteLine
   case heading1, heading2, heading3
-  case bigger, smaller, actualSize, fullScreen
+  case bigger, smaller, actualSize, moreSidePadding, lessSidePadding, fullScreen
   case minimize, zoom
   case lineBreak, paragraphBreak, horizontalRule
 
@@ -33,7 +33,7 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .newWindow, .open, .save, .saveAs, .print, .closeWindow: .file
     case .undo, .redo, .cut, .copy, .paste, .selectAll, .copyAsHTML, .find, .findAndReplace, .bold, .italic,
       .strikethrough, .link, .deleteLine, .heading1, .heading2, .heading3: .edit
-    case .bigger, .smaller, .actualSize, .fullScreen: .view
+    case .bigger, .smaller, .actualSize, .moreSidePadding, .lessSidePadding, .fullScreen: .view
     case .minimize, .zoom: .window
     case .lineBreak, .paragraphBreak, .horizontalRule: .returnKey
     }
@@ -65,6 +65,8 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .bigger: L10n.bigger
     case .smaller: L10n.smaller
     case .actualSize: L10n.actualSize
+    case .moreSidePadding: L10n.moreSidePadding
+    case .lessSidePadding: L10n.lessSidePadding
     case .fullScreen: L10n.enterFullScreen
     case .minimize: L10n.minimize
     case .zoom: L10n.zoom
@@ -117,6 +119,9 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .bigger: Shortcut("=", .command)
     case .smaller: Shortcut("-", .command)
     case .actualSize: Shortcut("0", .command)
+    // Beside Bigger and Smaller, which take the same keys without Option.
+    case .moreSidePadding: Shortcut("=", [.command, .option])
+    case .lessSidePadding: Shortcut("-", [.command, .option])
     case .fullScreen: Shortcut("f", [.command, .control])
     case .minimize: Shortcut("m", .command)
     case .zoom: nil

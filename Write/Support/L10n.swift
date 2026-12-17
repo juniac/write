@@ -49,6 +49,8 @@ nonisolated enum L10n {
   static var appearance: String { String(localized: "Appearance") }
   static var fullWidth: String { String(localized: "Full Width") }
   static var sidePadding: String { String(localized: "Side Padding") }
+  static var moreSidePadding: String { String(localized: "More Side Padding") }
+  static var lessSidePadding: String { String(localized: "Less Side Padding") }
   static var fontSize: String { String(localized: "Font Size") }
   static var fallbackFont: String { String(localized: "Fallback Font") }
   static var automatic: String { String(localized: "Automatic") }

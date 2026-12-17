@@ -41,7 +41,7 @@ final class DocumentWindowController: NSObject, NSWindowDelegate {
 
   init(manager: WindowManager) {
     self.manager = manager
-    window = NSWindow(
+    window = DocumentWindow(
       contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
     textView = EditorTextView(document: document)
@@ -402,5 +402,34 @@ final class DocumentWindowController: NSObject, NSWindowDelegate {
     let operation = NSPrintOperation(view: printed, printInfo: printInfo)
     operation.jobTitle = L10n.printTitle(document.fileName)
     operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+  }
+}
+
+/// A document window that stays under the pointer as it is dragged to
+/// another display. With a transparent title bar, AppKit answers the first
+/// move onto the other display by placing the window there itself, from the
+/// frame it last knew, which throws the window a display's width away in
+/// the middle of the drag. The window server already has the window where
+/// the pointer took it, so AppKit is given that frame instead.
+final class DocumentWindow: NSWindow {
+  override func setFrame(_ frameRect: NSRect, display displayFlag: Bool, animate animateFlag: Bool) {
+    // AppKit animates a frame of its own choosing with the button down only
+    // here: zooming from the title bar waits for the button to come up.
+    guard NSEvent.pressedMouseButtons & 1 != 0, let dragged = frameOnWindowServer else {
+      super.setFrame(frameRect, display: displayFlag, animate: animateFlag)
+      return
+    }
+    super.setFrame(dragged, display: displayFlag)
+  }
+
+  /// Where the window server has the window, in AppKit's coordinates, whose
+  /// origin is the lower left of the first screen.
+  private var frameOnWindowServer: NSRect? {
+    guard windowNumber > 0, let firstScreen = NSScreen.screens.first,
+      let windows = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(windowNumber)) as? [[CFString: Any]],
+      let bounds = windows.first?[kCGWindowBounds] as? NSDictionary,
+      let rect = CGRect(dictionaryRepresentation: bounds)
+    else { return nil }
+    return NSRect(x: rect.minX, y: firstScreen.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
   }
 }

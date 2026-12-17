@@ -30,6 +30,10 @@
   <true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key>
   <true/>
+  <key>SUFeedURL</key>
+  <string>https://oeoe.io/release/write-appcast.xml</string>
+  <key>SUPublicEDKey</key>
+  <string>$(SPARKLE_PUBLIC_ED_KEY)</string>
   <key>ATSApplicationFontsPath</key>
   <string>.</string>
   <key>CFBundleDocumentTypes</key>

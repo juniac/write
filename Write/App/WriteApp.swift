@@ -25,7 +25,7 @@ final class WriteApplication: NSApplication {
   /// between the name and the version.
   override func orderFrontStandardAboutPanel(_ sender: Any?) {
     let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "Write"
-    orderFrontStandardAboutPanel(options: [.applicationName: name + "\nmac-native"])
+    orderFrontStandardAboutPanel(options: [.applicationName: name + "\nmac-native", .version: ""])
   }
 }
 

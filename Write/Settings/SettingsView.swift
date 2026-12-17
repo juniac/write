@@ -14,6 +14,12 @@ struct SettingsView: View {
         .tabItem {
           Label(L10n.shortcuts, systemImage: "keyboard")
         }
+      if AppUpdater.shared.isAvailable {
+        UpdatesPane()
+          .tabItem {
+            Label(L10n.updates, systemImage: "arrow.triangle.2.circlepath")
+          }
+      }
     }
     .frame(width: 520, height: 440)
   }
@@ -130,6 +136,33 @@ struct ShortcutsPane: View {
         HStack {
           Spacer()
           Button(L10n.restoreDefaults) { store.restoreDefaults() }
+        }
+      }
+    }
+    .formStyle(.grouped)
+  }
+}
+
+/// Whether Write looks for new versions, and installs them, by itself.
+struct UpdatesPane: View {
+  private let updater = AppUpdater.shared
+
+  var body: some View {
+    Form {
+      Section {
+        Toggle(
+          L10n.checkAutomatically,
+          isOn: Binding(get: { updater.checksAutomatically }, set: { updater.setChecksAutomatically($0) }))
+        Toggle(
+          L10n.installAutomatically,
+          isOn: Binding(get: { updater.installsAutomatically }, set: { updater.setInstallsAutomatically($0) }))
+          .disabled(!updater.checksAutomatically)
+      }
+      Section {
+        HStack {
+          Spacer()
+          Button(L10n.checkForUpdates) { updater.checkForUpdates() }
+            .disabled(!updater.canCheckForUpdates)
         }
       }
     }

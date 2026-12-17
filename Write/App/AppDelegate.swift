@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     extraKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
       self?.runExtraKey(event) == true ? nil : event
     }
+    AppUpdater.shared.start()
     hideEmptyMenus()
     NotificationCenter.default.addObserver(forName: NSMenu.didAddItemNotification, object: nil, queue: .main) {
       [weak self] _ in

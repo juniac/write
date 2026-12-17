@@ -56,6 +56,16 @@ private struct FontPicker: View {
   }
 }
 
+private struct UpdateItem: View {
+  var body: some View {
+    let updater = AppUpdater.shared
+    if updater.isAvailable {
+      Button(L10n.checkForUpdates) { updater.checkForUpdates() }
+        .disabled(!updater.canCheckForUpdates)
+    }
+  }
+}
+
 /// The menu bar. Every command is in it, and each acts on the front
 /// document window.
 struct AppCommands: Commands {
@@ -76,6 +86,7 @@ struct AppCommands: Commands {
   }
 
   var body: some Commands {
+    CommandGroup(after: .appInfo) { UpdateItem() }
     CommandGroup(replacing: .newItem) {
       item(.newWindow, needsDocument: false) { _ in windows.newWindow() }
       item(.open, needsDocument: false) { _ in windows.showOpenPanel() }

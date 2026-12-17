@@ -2,9 +2,9 @@
 
 A macOS port of [Omawrite](https://github.com/omacom/omawrite), the dead-simple
 Markdown writing app built with Qt Quick and C++ for Omarchy Linux. Write keeps
-Omawrite's editing and rewrites its interface with Qt Widgets, so it runs as a
-native Mac app: the menu bar, sheets and find bar are the Mac's own, and it
-follows the system's light and dark appearance.
+Omawrite's editing and rewrites it in Swift, so it runs as a native Mac app:
+the menu bar, sheets and find bar are the Mac's own, and it follows the
+system's light and dark appearance.
 
 Omawrite itself is Linux-only and doesn't take macOS support, so report anything
 about Write here rather than upstream.
@@ -27,43 +27,71 @@ Use the full name, as Homebrew's own `write` cask is a different app.
 
 ## Build and install
 
-```sh
-brew install qt
-bin/install
-```
-
-`bin/install` builds `build/Write.app` and copies it to `/Applications`; set
-`APPLICATIONS` to install it somewhere else. `bin/build` only builds it, and
-`bin/test` runs the tests. The app loads Qt from Homebrew, so keep `qt` installed.
-
-## Making a disk image
+Write is a Swift app: SwiftUI for its menus, Settings window, find bar and
+status line, and an AppKit text view for the editor. It needs Xcode 26 or
+later to build and macOS 15 or later to run. Xcode fetches its one dependency,
+[Sparkle](https://sparkle-project.org), which installs updates.
 
 ```sh
-uvx --from aqtinstall aqt install-qt mac desktop 6.12.0 clang_64 \
-  --archives qtbase qtsvg -m qtimageformats -O ~/Qt
-bin/dmg
+xcodebuild -project Write.xcodeproj -scheme Write -configuration Release \
+  -derivedDataPath build-xcode build
+cp -R build-xcode/Build/Products/Release/Write.app /Applications/
 ```
 
-`bin/dmg` builds Write afresh in `build-dmg` against Qt's own macOS binaries,
-not Homebrew's, copies Qt into the app, and makes
-`build-dmg/Write-VERSION.dmg` with the version from `write.pro`. The first
-command puts those binaries in `~/Qt/6.12.0/macos`, using
-[aqtinstall](https://github.com/miurahr/aqtinstall); Qt's online installer
-works too, and `WRITE_QT` points `bin/dmg` at another install. Homebrew builds
-Qt for the macOS it runs on, so an app made from it needs that macOS or a later
-one, while Qt's own binaries run on Qt's minimum, macOS 14.4 for Qt 6.12, on
-Intel and Apple silicon alike; see `macos/deployment-target.pri`. `bin/dmg`
-stops if anything in the app would load from outside it or need a newer macOS
-than the app says it does.
+Or open `Write.xcodeproj` in Xcode and run the Write scheme. The tests run
+with `xcodebuild -project Write.xcodeproj -scheme Write test`.
 
-The app is signed ad hoc, so macOS blocks it the first time it opens from a
-download. Allow it with Open Anyway in System Settings › Privacy & Security.
-To sign with a Developer ID instead, set `WRITE_SIGNING_IDENTITY` to the
-identity's name, or to its SHA-1 hash from `security find-identity -v -p
-codesigning` when two certificates share a name. The app then runs with the
-hardened runtime, and the disk image is signed too. Set `WRITE_NOTARY_PROFILE`
-too, to a keychain profile from `xcrun notarytool store-credentials`, to
-notarize the app and the disk image and staple a ticket to each.
+The app is signed ad hoc, so macOS blocks a copy that was downloaded the
+first time it opens. Allow it with Open Anyway in System Settings › Privacy &
+Security.
+
+### Releasing an update
+
+Write updates itself through Sparkle. The app reads
+`https://oeoe.io/release/write-appcast.xml` and installs only what is signed with
+the private key that matches its public key. A build without a public key has no
+updater: no menu item, no Settings pane, and no checks.
+
+The private key is in the login keychain of the Mac that makes the releases,
+under the account `io.oeoe.macos.write`. The public key is the
+`SPARKLE_PUBLIC_ED_KEY` build setting of the Write target. Back the private key
+up, and keep the file out of the repository.
+
+```sh
+build-release/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys \
+  --account io.oeoe.macos.write -x FILE
+```
+
+For each release, raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the
+Write target. Sparkle compares the second one, so it must always increase. Then
+run:
+
+```sh
+bin/release
+```
+
+It signs with the Developer ID of the team through the account in Xcode, waits
+for Apple to notarize the app, and makes `Write-VERSION.dmg` and
+`write-appcast.xml` in `build-release/upload`.
+
+Upload both to `release/` in the Vercel Blob store of `oeoe-io`, with its
+read-write token in `BLOB_READ_WRITE_TOKEN`. The appcast goes last, so it never
+names a file that is not there yet. Upload new `.delta` files before it too.
+
+```sh
+vercel blob put build-release/upload/Write-VERSION.dmg --access public \
+  --pathname release/Write-VERSION.dmg --rw-token "$BLOB_READ_WRITE_TOKEN"
+vercel blob put build-release/upload/write-appcast.xml --access public \
+  --pathname release/write-appcast.xml --allow-overwrite true \
+  --cache-control-max-age 60 --content-type application/xml \
+  --rw-token "$BLOB_READ_WRITE_TOKEN"
+```
+
+### The Qt version
+
+The earlier Qt Widgets version is still in `src`, with its tests in `tests`.
+`bin/build`, `bin/install`, `bin/test` and `bin/dmg` build that version and
+need `brew install qt`.
 
 ## Opening files
 
@@ -85,6 +113,7 @@ the terminal without opening a window.
 ## Shortcuts
 
 Every command is also in the menu bar, under File, Edit, View, and Window.
+Settings (`⌘,`) changes the key of any of them.
 
 - `⌘S` saves. Untitled documents ask where to save.
 - `⇧⌘S` saves as.
@@ -99,6 +128,8 @@ Every command is also in the menu bar, under File, Edit, View, and Window.
 - `⌥⌘F` opens find and replace.
 - `⌘B`, `⌘I`, and `⇧⌘X` toggle bold, italic, and strikethrough Markdown. `⌘K` inserts a link.
 - `Tab` and `⇧Tab` nest list items under the item above and lift them back out.
+- `Return` breaks the line, `⌘Return` ends the paragraph with a blank line,
+  and `⇧Return` draws a `---` rule.
 - `⌘-click` follows a link.
 - `⌘=` and `⌘-` change the text size, `⌘0` returns to the default.
   `⌘-scroll` does the same.

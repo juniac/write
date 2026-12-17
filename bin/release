@@ -1,0 +1,81 @@
+#!/usr/bin/env sh
+# Makes a notarized disk image and the signed appcast that offers it as an
+# update. Both go to https://oeoe.io/release/, which serves the release/ folder
+# of the oeoe-io Vercel Blob store. Uploads nothing there itself.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+TEAM="64TZT848NJ"
+RELEASE_URL="https://oeoe.io/release/"
+BUILD_DIR="$ROOT/build-release"
+ARCHIVE="$BUILD_DIR/Write.xcarchive"
+APP="$BUILD_DIR/notarized/Write.app"
+# Kept between releases: the appcast lists the earlier ones, and Sparkle makes
+# smaller delta updates from their disk images.
+UPLOAD="$BUILD_DIR/upload"
+SPARKLE_TOOLS="$BUILD_DIR/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin"
+
+rm -rf "$ARCHIVE" "$BUILD_DIR/notarized" "$BUILD_DIR/dmg"
+mkdir -p "$UPLOAD"
+
+# The project signs ad hoc, so anyone can build it. Notarization needs a team
+# and the hardened runtime.
+xcodebuild -quiet -project "$ROOT/Write.xcodeproj" -scheme Write -configuration Release \
+  -destination 'generic/platform=macOS' -derivedDataPath "$BUILD_DIR/xcode" \
+  -archivePath "$ARCHIVE" -allowProvisioningUpdates archive \
+  CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Development" \
+  DEVELOPMENT_TEAM="$TEAM" ENABLE_HARDENED_RUNTIME=YES
+
+# Xcode signs with the team's Developer ID, which Apple keeps, and uploads the
+# app to the notary service.
+cat > "$BUILD_DIR/ExportOptions.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>method</key>
+  <string>developer-id</string>
+  <key>teamID</key>
+  <string>$TEAM</string>
+  <key>signingStyle</key>
+  <string>automatic</string>
+  <key>destination</key>
+  <string>upload</string>
+</dict>
+</plist>
+PLIST
+xcodebuild -exportArchive -archivePath "$ARCHIVE" \
+  -exportOptionsPlist "$BUILD_DIR/ExportOptions.plist" -allowProvisioningUpdates
+
+# Fails until Apple has finished, which takes a few minutes.
+attempt=0
+until xcodebuild -exportNotarizedApp -archivePath "$ARCHIVE" \
+  -exportPath "$BUILD_DIR/notarized" > "$BUILD_DIR/notarize.log" 2>&1; do
+  attempt=$((attempt + 1))
+  if [ "$attempt" -ge 40 ]; then
+    cat "$BUILD_DIR/notarize.log" >&2
+    exit 1
+  fi
+  sleep 15
+done
+codesign --verify --deep --strict "$APP"
+xcrun stapler validate "$APP"
+spctl --assess --type execute "$APP"
+
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+DMG="$UPLOAD/Write-$VERSION.dmg"
+mkdir "$BUILD_DIR/dmg"
+ditto "$APP" "$BUILD_DIR/dmg/Write.app"
+ln -s /Applications "$BUILD_DIR/dmg/Applications"
+hdiutil create -volname Write -srcfolder "$BUILD_DIR/dmg" -format UDZO -ov "$DMG"
+rm -rf "$BUILD_DIR/dmg"
+
+# The private key comes from the login keychain.
+"$SPARKLE_TOOLS/generate_appcast" --account io.oeoe.macos.write \
+  --download-url-prefix "$RELEASE_URL" -o "$UPLOAD/write-appcast.xml" "$UPLOAD"
+if ! grep -q "Write-$VERSION.dmg.*sparkle:edSignature=" "$UPLOAD/write-appcast.xml"; then
+  echo "The update is not signed: the private key does not match SPARKLE_PUBLIC_ED_KEY." >&2
+  exit 1
+fi
+
+echo "Made $DMG and write-appcast.xml. README.md tells how to upload them."

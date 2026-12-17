@@ -1,6 +1,7 @@
 /build/
 /build-tests/
 /build-dmg/
+/build-release/
 *.o
 *.moc
 moc_*.cpp
@@ -9,3 +10,6 @@ qrc_*.cpp
 Makefile
 .DS_Store
 /docs
+/build-xcode/
+xcuserdata/
+*.xcuserstate

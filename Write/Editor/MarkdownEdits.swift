@@ -290,6 +290,50 @@ nonisolated enum MarkdownEdits {
     return replaceSelection(text, selection, with: isBlank(head) ? "\n---\n" : "\n\n---\n")
   }
 
+  // MARK: - Whole lines
+
+  /// The length of the break that ends the text in the range, or 0.
+  private static func breakLength(_ text: NSString, _ range: NSRange) -> Int {
+    var contentsEnd = 0
+    text.getLineStart(nil, end: nil, contentsEnd: &contentsEnd, for: range)
+    return NSMaxRange(range) - contentsEnd
+  }
+
+  /// Trades the lines the selection touches with the line above or below,
+  /// and keeps the same text selected. Each break stays where it is, as the
+  /// last line may have none. Nil at the edge of the text.
+  static func moveLines(_ text: NSString, selection: NSRange, up: Bool) -> TextEdit? {
+    let moving = text.lineRange(for: selection)
+    if up ? moving.location == 0 : breakLength(text, moving) == 0 { return nil }
+    let neighbor = text.lineRange(for: NSRange(location: up ? moving.location - 1 : NSMaxRange(moving), length: 0))
+    let (first, second) = up ? (neighbor, moving) : (moving, neighbor)
+    let firstEnd = NSMaxRange(first) - breakLength(text, first)
+    let secondEnd = NSMaxRange(second) - breakLength(text, second)
+    let separator = between(text, firstEnd, NSMaxRange(first))
+    let replacement = between(text, second.location, secondEnd) + separator + between(text, first.location, firstEnd)
+
+    let start = up ? selection.location - first.length
+      : selection.location + secondEnd - second.location + utf16Length(separator)
+    // A selection that held the break may have moved to the end, where
+    // there is none.
+    let length = min(selection.length, text.length - start)
+    return TextEdit(
+      range: NSRange(location: first.location, length: secondEnd - first.location), replacement: replacement,
+      selection: NSRange(location: start, length: length))
+  }
+
+  /// Repeats the lines the selection touches right below them. The selection
+  /// goes to the copy on the side asked for.
+  static func copyLines(_ text: NSString, selection: NSRange, up: Bool) -> TextEdit {
+    let range = text.lineRange(for: selection)
+    let line = text.substring(with: range)
+    let copy = breakLength(text, range) == 0 ? "\n" + line : line
+    let start = up ? selection.location : selection.location + utf16Length(copy)
+    return TextEdit(
+      range: NSRange(location: NSMaxRange(range), length: 0), replacement: copy,
+      selection: NSRange(location: start, length: selection.length))
+  }
+
   // MARK: - Backspace
 
   /// Removes every line the selection touches, line breaks included. The

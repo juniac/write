@@ -315,14 +315,21 @@ final class EditorTextView: NSTextView, NSTextViewDelegate {
 
   // MARK: - Keys
 
-  /// The editor commands in Settings: deleting a line, and the Return Key
-  /// commands, which are a line break, a paragraph break, and a rule. Inside
+  /// The editor commands in Settings: moving, copying, and deleting a line,
+  /// and the Return Key commands, which are a line break, a paragraph break, and a rule. Inside
   /// fenced code a rule is only a line break.
   private func runTypingCommand(_ event: NSEvent) -> Bool {
     guard !hasMarkedText(), let command = ShortcutStore.shared.typingCommand(for: event) else { return false }
     let selection = selectedRange()
     let insideFence = document.isInsideFence(NSMaxRange(selection))
     switch command {
+    case .moveLineUp, .moveLineDown:
+      // At the edge of the text the key still does nothing else.
+      if let edit = MarkdownEdits.moveLines(document.text, selection: selection, up: command == .moveLineUp) {
+        apply(edit)
+      }
+    case .copyLineUp, .copyLineDown:
+      apply(MarkdownEdits.copyLines(document.text, selection: selection, up: command == .copyLineUp))
     case .deleteLine:
       apply(MarkdownEdits.deleteLines(document.text, selection: selection))
     case .paragraphBreak:

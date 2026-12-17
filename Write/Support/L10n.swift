@@ -45,6 +45,10 @@ nonisolated enum L10n {
   static var returnKey: String { String(localized: "Return Key") }
   static var lineBreak: String { String(localized: "Line Break") }
   static var paragraphBreak: String { String(localized: "Paragraph Break") }
+  static var moveLineUp: String { String(localized: "Move Line Up") }
+  static var moveLineDown: String { String(localized: "Move Line Down") }
+  static var copyLineUp: String { String(localized: "Copy Line Up") }
+  static var copyLineDown: String { String(localized: "Copy Line Down") }
   static var deleteLine: String { String(localized: "Delete Line") }
   static var horizontalRule: String { String(localized: "Horizontal Rule") }
 

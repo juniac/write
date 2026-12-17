@@ -59,6 +59,37 @@ struct InputMethodTests {
     view.keyDown(with: press)
     #expect(document.storage.string == "one")
   }
+
+  @Test(arguments: [
+    (Command.moveLineUp, "two\none"), (.moveLineDown, "one\ntwo"),
+    (.copyLineUp, "one\ntwo\ntwo"), (.copyLineDown, "one\ntwo\ntwo"),
+  ])
+  func movesAndCopiesTheLineWithTheArrowKeys(command: Command, expected: String) throws {
+    guard ShortcutStore.shared.shortcut(for: command) == command.defaultShortcut else { return }
+    let document = Document()
+    let view = EditorTextView(document: document)
+    let undoManager = try #require(view.undoManager(for: view))
+    // Each event is an undo step in the app; here they share one event.
+    undoManager.groupsByEvent = false
+    undoManager.beginUndoGrouping()
+    view.insertText("one\ntwo", replacementRange: NSRange(location: NSNotFound, length: 0))
+    undoManager.endUndoGrouping()
+    let isUp = command == .moveLineUp || command == .copyLineUp
+    let isCopy = command == .copyLineUp || command == .copyLineDown
+    let arrow = String(UnicodeScalar(isUp ? NSUpArrowFunctionKey : NSDownArrowFunctionKey)!)
+    let press = try #require(NSEvent.keyEvent(
+      with: .keyDown, location: .zero,
+      modifierFlags: isCopy ? [.option, .shift, .function, .numericPad] : [.option, .function, .numericPad],
+      timestamp: 0, windowNumber: 0, context: nil, characters: arrow, charactersIgnoringModifiers: arrow,
+      isARepeat: false, keyCode: isUp ? 126 : 125))
+    undoManager.beginUndoGrouping()
+    view.keyDown(with: press)
+    undoManager.endUndoGrouping()
+    #expect(document.storage.string == expected)
+    // Down from the last line changes nothing, so there is nothing to undo.
+    if expected != "one\ntwo" { undoManager.undo() }
+    #expect(document.storage.string == "one\ntwo")
+  }
 }
 
 @MainActor

@@ -78,6 +78,35 @@ struct MarkdownEditsTests {
     #expect(applied(MarkdownEdits.deleteLines("one" as NSString, selection: caret(1)), to: "one") == "|")
   }
 
+  @Test func movesLines() {
+    func moved(_ text: String, _ selection: NSRange, up: Bool) -> String? {
+      MarkdownEdits.moveLines(text as NSString, selection: selection, up: up).map { applied($0, to: text) }
+    }
+    #expect(moved("one\ntwo\nthree", caret(5), up: true) == "t|wo\none\nthree")
+    #expect(moved("one\ntwo\nthree", caret(5), up: false) == "one\nthree\nt|wo")
+    #expect(moved("one\ntwo\nthree", caret(13), up: true) == "one\nthree|\ntwo")
+    #expect(moved("one\ntwo\nthree", NSRange(location: 1, length: 4), up: false) == "three\no[ne\nt]wo")
+    #expect(moved("one\ntwo", NSRange(location: 0, length: 4), up: false) == "two\n[one]")
+    #expect(moved("one\n", caret(1), up: false) == "\no|ne")
+    #expect(moved("one\n", caret(4), up: true) == "|\none")
+    #expect(moved("a\r\nb", caret(0), up: false) == "b\r\n|a")
+    #expect(moved("one\ntwo", caret(1), up: true) == nil)
+    #expect(moved("one\ntwo", caret(5), up: false) == nil)
+    #expect(moved("", caret(0), up: true) == nil)
+  }
+
+  @Test func copiesLines() {
+    func copied(_ text: String, _ selection: NSRange, up: Bool) -> String {
+      applied(MarkdownEdits.copyLines(text as NSString, selection: selection, up: up), to: text)
+    }
+    #expect(copied("one\ntwo", caret(1), up: false) == "one\no|ne\ntwo")
+    #expect(copied("one\ntwo", caret(1), up: true) == "o|ne\none\ntwo")
+    #expect(copied("one\ntwo", caret(5), up: false) == "one\ntwo\nt|wo")
+    #expect(copied("one\ntwo", caret(5), up: true) == "one\nt|wo\ntwo")
+    #expect(copied("one\ntwo\n", NSRange(location: 1, length: 4), up: false) == "one\ntwo\no[ne\nt]wo\n")
+    #expect(copied("", caret(0), up: false) == "\n|")
+  }
+
   @Test func togglesHeadings() {
     func toggled(_ text: String, _ selection: NSRange, level: Int) -> String {
       applied(MarkdownEdits.toggleHeading(text as NSString, selection: selection, level: level), to: text)

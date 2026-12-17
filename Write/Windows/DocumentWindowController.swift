@@ -378,6 +378,23 @@ final class DocumentWindowController: NSObject, NSWindowDelegate {
     textView.scroll(scrolled)
   }
 
+  // MARK: - Assistants
+
+  /// Pastes the selected text, or the whole document with nothing selected,
+  /// into the assistant's message box.
+  func paste(into app: AssistantApp) {
+    let selection = textView.selectedRange()
+    let text = selection.length > 0 ? document.text.substring(with: selection) : document.storage.string
+    guard !text.isEmpty else { return }
+    app.paste(text) { [weak self] outcome in
+      switch outcome {
+      case .pasted: break
+      case .copied: self?.document.setStatus(L10n.copied)
+      case .notInstalled: self?.document.setStatus(L10n.notInstalled(app.name))
+      }
+    }
+  }
+
   // MARK: - Printing
 
   /// Prints the rendered document in the writing font, at the editor's size.

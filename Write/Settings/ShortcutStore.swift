@@ -5,7 +5,8 @@ import Observation
 /// keys the saved setting.
 nonisolated enum Command: String, CaseIterable, Sendable {
   case newWindow, open, save, saveAs, print, closeWindow
-  case undo, redo, cut, copy, paste, selectAll, copyAsHTML, find, findAndReplace
+  case undo, redo, cut, copy, paste, selectAll, copyAll, copyAsHTML, pasteIntoClaude, pasteIntoCodex
+  case find, findAndReplace
   case bold, italic, strikethrough, link, deleteLine
   case heading1, heading2, heading3
   case bigger, smaller, actualSize, moreSidePadding, lessSidePadding, fullScreen
@@ -31,7 +32,8 @@ nonisolated enum Command: String, CaseIterable, Sendable {
   var section: Section {
     switch self {
     case .newWindow, .open, .save, .saveAs, .print, .closeWindow: .file
-    case .undo, .redo, .cut, .copy, .paste, .selectAll, .copyAsHTML, .find, .findAndReplace, .bold, .italic,
+    case .undo, .redo, .cut, .copy, .paste, .selectAll, .copyAll, .copyAsHTML, .pasteIntoClaude, .pasteIntoCodex,
+      .find, .findAndReplace, .bold, .italic,
       .strikethrough, .link, .deleteLine, .heading1, .heading2, .heading3: .edit
     case .bigger, .smaller, .actualSize, .moreSidePadding, .lessSidePadding, .fullScreen: .view
     case .minimize, .zoom: .window
@@ -53,7 +55,10 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .copy: L10n.copy
     case .paste: L10n.paste
     case .selectAll: L10n.selectAll
+    case .copyAll: L10n.copyAll
     case .copyAsHTML: L10n.copyAsHTML
+    case .pasteIntoClaude: L10n.pasteInto(AssistantApp.claude.name)
+    case .pasteIntoCodex: L10n.pasteInto(AssistantApp.codex.name)
     case .find: L10n.find
     case .findAndReplace: L10n.findAndReplace
     case .bold: L10n.bold
@@ -104,7 +109,10 @@ nonisolated enum Command: String, CaseIterable, Sendable {
     case .copy: Shortcut("c", .command)
     case .paste: Shortcut("v", .command)
     case .selectAll: Shortcut("a", .command)
+    case .copyAll: Shortcut("c", [.command, .option])
     case .copyAsHTML: Shortcut("c", [.command, .shift])
+    case .pasteIntoClaude: Shortcut("c", [.command, .control])
+    case .pasteIntoCodex: Shortcut("x", [.command, .control])
     case .find: Shortcut("f", .command)
     // Cmd+H belongs to macOS, which hides the app with it.
     case .findAndReplace: Shortcut("f", [.command, .option])

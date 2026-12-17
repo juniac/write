@@ -83,7 +83,7 @@ final class Document: NSObject, NSTextStorageDelegate {
     onTitleChanged?()
   }
 
-  private func setStatus(_ text: String) {
+  func setStatus(_ text: String) {
     if status != text { status = text }
   }
 
@@ -570,6 +570,14 @@ final class Document: NSObject, NSTextStorageDelegate {
   }
 
   // MARK: - Export
+
+  /// Copies the whole document as the Markdown it is.
+  func copyAll() {
+    let pasteboard = NSPasteboard.general
+    pasteboard.clearContents()
+    pasteboard.setString(storage.string, forType: .string)
+    setStatus(L10n.copied)
+  }
 
   /// Copies the rendered document as HTML, with plain text as a fallback.
   func copyAsHTML() {

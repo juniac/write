@@ -21,6 +21,8 @@ nonisolated enum L10n {
   static var paste: String { String(localized: "Paste") }
   static var selectAll: String { String(localized: "Select All") }
   static var copyAsHTML: String { String(localized: "Copy as HTML") }
+  static var copyAll: String { String(localized: "Copy All") }
+  static func pasteInto(_ app: String) -> String { String(localized: "Paste into \(app)") }
   static var find: String { String(localized: "Find") }
   static var findAndReplace: String { String(localized: "Find and Replace") }
   static var bold: String { String(localized: "Bold") }
@@ -79,6 +81,8 @@ nonisolated enum L10n {
   static var newFile: String { String(localized: "New file") }
   static var keptYourVersion: String { String(localized: "Kept your version") }
   static var copiedAsHTML: String { String(localized: "Copied as HTML.") }
+  static var copied: String { String(localized: "Copied.") }
+  static func notInstalled(_ app: String) -> String { String(localized: "\(app) is not installed.") }
   static var recoveredUnsavedChanges: String { String(localized: "Recovered unsaved changes") }
   static var onlyLocalFilesOpen: String { String(localized: "Only local files can be opened.") }
   static var onlyLocalFilesSave: String { String(localized: "Only local files can be saved.") }

@@ -98,7 +98,11 @@ struct AppCommands: Commands {
       item(.copy) { _ in send(#selector(NSText.copy(_:))) }
       item(.paste) { _ in send(#selector(NSText.paste(_:))) }
       item(.selectAll) { _ in send(#selector(NSText.selectAll(_:))) }
+      item(.copyAll) { $0?.document.copyAll() }
       item(.copyAsHTML) { $0?.document.copyAsHTML() }
+      Divider()
+      item(.pasteIntoClaude) { $0?.paste(into: .claude) }
+      item(.pasteIntoCodex) { $0?.paste(into: .codex) }
     }
     CommandGroup(replacing: .textEditing) {
       item(.find) { $0?.findBar.open(withReplace: false) }

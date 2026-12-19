@@ -56,7 +56,10 @@ nonisolated enum AssistantApp: Sendable {
       let isOpen = app != nil
       DispatchQueue.main.asyncAfter(deadline: .now() + AssistantApp.focusDelaySeconds) {
         MainActor.assumeIsolated {
-          guard isOpen, mayPressKeys else {
+          // The key goes to whichever app is in front. If the assistant did
+          // not come forward, the text would land in another app.
+          let isInFront = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == bundleIdentifier
+          guard isOpen, mayPressKeys, isInFront else {
             onOutcome(.copied)
             return
           }

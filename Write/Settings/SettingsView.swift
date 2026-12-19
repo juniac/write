@@ -6,6 +6,10 @@ import SwiftUI
 struct SettingsView: View {
   var body: some View {
     TabView {
+      GeneralPane()
+        .tabItem {
+          Label(L10n.general, systemImage: "gearshape")
+        }
       AppearancePane()
         .tabItem {
           Label(L10n.appearance, systemImage: "textformat.size")
@@ -20,6 +24,25 @@ struct SettingsView: View {
         }
     }
     .frame(width: 520, height: 440)
+  }
+}
+
+/// What is not about the look of the text.
+struct GeneralPane: View {
+  private let recent = RecentFiles.shared
+
+  var body: some View {
+    Form {
+      LabeledContent(L10n.recentItems) {
+        Text("\(recent.limit)").monospacedDigit()
+        Stepper(
+          L10n.recentItems, value: Binding(get: { recent.limit }, set: { recent.setLimit($0) }),
+          in: RecentFiles.limitRange
+        )
+        .labelsHidden()
+      }
+    }
+    .formStyle(.grouped)
   }
 }
 

@@ -10,6 +10,8 @@ nonisolated enum L10n {
   static var window: String { String(localized: "Window") }
   static var newWindow: String { String(localized: "New Window") }
   static var open: String { String(localized: "Open…") }
+  static var openRecent: String { String(localized: "Open Recent") }
+  static var clearMenu: String { String(localized: "Clear Menu") }
   static var save: String { String(localized: "Save") }
   static var saveAs: String { String(localized: "Save As…") }
   static var print: String { String(localized: "Print…") }
@@ -54,6 +56,8 @@ nonisolated enum L10n {
   static var deleteLine: String { String(localized: "Delete Line") }
   static var horizontalRule: String { String(localized: "Horizontal Rule") }
 
+  static var general: String { String(localized: "General") }
+  static var recentItems: String { String(localized: "Recent Items") }
   static var updates: String { String(localized: "Updates") }
   static var checkForUpdates: String { String(localized: "Check for Updates…") }
   static var checkAutomatically: String { String(localized: "Check for updates automatically") }

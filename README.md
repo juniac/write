@@ -116,7 +116,8 @@ Settings (`⌘,`) changes the key of any of them.
 
 - `⌘S` saves. Untitled documents ask where to save.
 - `⇧⌘S` saves as.
-- `⌘O` opens a Markdown file.
+- `⌘O` opens a Markdown file. File › Open Recent lists the files opened last;
+  Settings sets how many, from 5 to 30.
 - `⌘P` opens the print dialog.
 - `⌘N` opens a new window and `⌘W` closes it.
 - `⌘Z`, `⇧⌘Z`, and `⌘Y` handle undo and redo.

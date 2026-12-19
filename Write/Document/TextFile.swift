@@ -10,6 +10,34 @@ nonisolated struct KnownContents: Equatable, Sendable {
   var digest = TextFile.digest(of: Data())
   var textLength = 0
   var textDigest = TextFile.digest(of: Data())
+  /// The file as the file system described it then, when that is known.
+  var stamp: FileStamp?
+}
+
+/// Which file it is, how long, and when it was last written. While all
+/// three hold, nothing has written the file, and it need not be read to know.
+nonisolated struct FileStamp: Equatable, Sendable {
+  var fileNumber: UInt64
+  var sizeBytes: Int64
+  var modifiedSeconds: Int
+  var modifiedNanoseconds: Int
+
+  init(_ information: stat) {
+    fileNumber = UInt64(information.st_ino)
+    sizeBytes = Int64(information.st_size)
+    modifiedSeconds = information.st_mtimespec.tv_sec
+    modifiedNanoseconds = information.st_mtimespec.tv_nsec
+  }
+
+  init?(of url: URL) {
+    var information = stat()
+    guard stat(url.path, &information) == 0 else { return nil }
+    self.init(information)
+  }
+
+  /// A volume that keeps whole seconds can take two writes in one second
+  /// and show one time, so only a time with a fraction proves no write.
+  var provesNoWrite: Bool { modifiedNanoseconds != 0 }
 }
 
 /// Reading and writing a document's file. Saving writes UTF-8 with plain
@@ -31,6 +59,8 @@ nonisolated enum TextFile {
   /// Reads the file as text: carriage returns and a byte order mark are
   /// dropped, and bytes that are not UTF-8 read as replacement characters.
   static func read(_ url: URL) throws -> Loaded {
+    // Taken before the bytes, so a write during the read shows as a change.
+    let stamp = FileStamp(of: url)
     var contents = try Data(contentsOf: url, options: .mappedIfSafe)
     let hasCarriageReturns = contents.contains(0x0D)
     // Most files have none, so only those are copied without them.
@@ -45,7 +75,7 @@ nonisolated enum TextFile {
     // digest for its bytes and its text.
     let known = KnownContents(
       size: contents.count, digest: digest, textLength: (text as NSString).length,
-      textDigest: isPlain ? digest : digestOfText(text as NSString))
+      textDigest: isPlain ? digest : digestOfText(text as NSString), stamp: stamp)
     return Loaded(text: text, known: known, savesUnchanged: isPlain && !hasCarriageReturns)
   }
 
@@ -80,6 +110,9 @@ nonisolated enum TextFile {
   /// `read` reads it so carriage returns compare equal. Read a piece at a
   /// time, as a copy of a long file would outlast the check.
   static func diskMatches(_ url: URL, known: KnownContents) -> Bool {
+    // Auto-save asks this before every write. An untouched file answers
+    // without being read.
+    if let stamp = known.stamp, stamp.provesNoWrite, stamp == FileStamp(of: url) { return true }
     guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
     defer { try? handle.close() }
     var hash = SHA256()
@@ -113,6 +146,7 @@ nonisolated enum TextFile {
 
     var hash = SHA256()
     var size = 0
+    var written = stat()
     do {
       try forEachUTF8Chunk(of: text) { bytes in
         var written = 0
@@ -125,6 +159,9 @@ nonisolated enum TextFile {
         size += bytes.count
       }
       guard fsync(descriptor) == 0 else { throw CocoaError(.fileWriteUnknown) }
+      // Moving the file into place changes none of what the stamp holds.
+      let isDescribed = fstat(descriptor, &written) == 0
+      if !isDescribed { written.st_mtimespec.tv_nsec = 0 }
       close(descriptor)
       if !inPlace, rename(temporary.path, target.path) != 0 { throw CocoaError(.fileWriteUnknown) }
     } catch {
@@ -134,6 +171,7 @@ nonisolated enum TextFile {
     }
     // The bytes are the text's UTF-8, so one digest stands for both.
     let digest = Data(hash.finalize())
-    return KnownContents(size: size, digest: digest, textLength: text.length, textDigest: digest)
+    return KnownContents(
+      size: size, digest: digest, textLength: text.length, textDigest: digest, stamp: FileStamp(written))
   }
 }

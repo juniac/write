@@ -42,6 +42,15 @@ final class Document: NSObject, NSTextStorageDelegate {
   @ObservationIgnored private let wordCountDelay = Debouncer(.milliseconds(250))
   @ObservationIgnored private let recoveryDelay = Debouncer(.milliseconds(750))
   @ObservationIgnored private let autoSaveDelay = Debouncer(.milliseconds(500))
+  @ObservationIgnored private let savedTextCheckDelay = Debouncer(.milliseconds(250))
+  /// A piece of a few tens of milliseconds at most, so a key waits no
+  /// longer than that for the piece being checked.
+  private static let settlePieceUnits = 10_000
+  /// Goes up with each whole restyle, which ends the checking after the one before.
+  @ObservationIgnored private var settlePass = 0
+  /// Up to this length the text is compared with the saved text at each
+  /// edit; a longer text waits for a pause.
+  private static let promptComparisonLimitUnits = 200_000
   /// Tools that replace a file by removing it and writing it again leave it
   /// briefly missing, so the burst settles before deciding what happened.
   @ObservationIgnored private let fileCheckDelay = Debouncer(.milliseconds(100))
@@ -54,6 +63,7 @@ final class Document: NSObject, NSTextStorageDelegate {
     wordCountDelay.action = { [weak self] in self?.countWordsInBackground() }
     recoveryDelay.action = { [weak self] in self?.writeRecovery() }
     autoSaveDelay.action = { [weak self] in self?.autoSave() }
+    savedTextCheckDelay.action = { [weak self] in self?.checkSavedText() }
     fileCheckDelay.action = { [weak self] in self?.checkWatchedFile() }
     watcher.onChange = { [weak self] in self?.fileCheckDelay.start() }
   }
@@ -74,6 +84,7 @@ final class Document: NSObject, NSTextStorageDelegate {
   private func setFileURL(_ url: URL?) {
     guard fileURL != url else { return }
     fileURL = url
+    if let url { RecentFiles.shared.note(url) }
     onTitleChanged?()
   }
 
@@ -116,6 +127,7 @@ final class Document: NSObject, NSTextStorageDelegate {
     storage.endEditing()
     settleAttributes()
     isLoading = false
+    savedTextCheckDelay.stop()
     wordCountDelay.stop()
     countWordsInBackground()
     onTextReplaced?()
@@ -134,31 +146,56 @@ final class Document: NSObject, NSTextStorageDelegate {
   /// wherever it is asked about. Left alone after a whole restyle, every
   /// keystroke would recheck from the edit down to the view, so the whole
   /// text is checked once here and an edit then only checks its own lines.
+  /// Checking is most of what opening a long document costs, so the start,
+  /// which is in view, is checked now and the rest a piece at a time between
+  /// the writer's keys.
   private func settleAttributes() {
-    storage.ensureAttributesAreFixed(in: NSRange(location: 0, length: storage.length))
+    settlePass += 1
+    settleAttributes(from: 0, pass: settlePass)
+  }
+
+  private func settleAttributes(from start: Int, pass: Int) {
+    guard pass == settlePass, start < storage.length else { return }
+    let end = min(start + Document.settlePieceUnits, storage.length)
+    storage.ensureAttributesAreFixed(in: NSRange(location: start, length: end - start))
+    DispatchQueue.main.async { [weak self] in self?.settleAttributes(from: end, pass: pass) }
   }
 
   /// The writer changed the text. Lengths differ for almost every edit,
   /// which settles whether it still matches the file without reading it all.
+  /// An edit that keeps the length, as typing over a selection does, needs
+  /// the whole text read, and a long text is read once the typing pauses.
   func editorTextChanged() {
     guard !isLoading else { return }
-    // An empty baseline means a pristine untitled document, but only when
-    // there is no file behind it. Once there is one, an unknown baseline is
-    // unknown rather than empty, and emptying the editor is a change like
-    // any other.
-    let baselineKnown = hasKnownFileContents || fileURL == nil
     wordCountDelay.start()
-    if baselineKnown && matchesKnownText() {
-      setModified(false)
-      clearRecovery()
-      setStatus(hasKnownFileContents ? L10n.saved : "")
+    savedTextCheckDelay.stop()
+    let mayMatch = isBaselineKnown && storage.length == known.textLength
+    if mayMatch && storage.length <= Document.promptComparisonLimitUnits && matchesKnownText() {
+      markSaved()
     } else {
       setModified(true)
       // The dot in the close button shows unsaved changes.
       setStatus("")
       recoveryDelay.start()
       scheduleAutoSave()
+      if mayMatch && storage.length > Document.promptComparisonLimitUnits { savedTextCheckDelay.start() }
     }
+  }
+
+  /// An empty baseline means a pristine untitled document, but only when
+  /// there is no file behind it. Once there is one, an unknown baseline is
+  /// unknown rather than empty, and emptying the editor is a change like
+  /// any other.
+  private var isBaselineKnown: Bool { hasKnownFileContents || fileURL == nil }
+
+  private func markSaved() {
+    setModified(false)
+    clearRecovery()
+    setStatus(hasKnownFileContents ? L10n.saved : "")
+  }
+
+  private func checkSavedText() {
+    if isModified && isBaselineKnown && matchesKnownText() { markSaved() }
   }
 
   private func matchesKnownText() -> Bool {

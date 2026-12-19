@@ -15,6 +15,9 @@ final class RecoverySlot {
 
   let draftURL: URL
   private let lock: Int32
+  /// Drafts are written off the main thread, one at a time and in order, so
+  /// a clear that follows a write removes that write's draft.
+  private let writing = DispatchQueue(label: "io.oeoe.macos.write.recovery", qos: .utility)
 
   private static func base(_ slot: Int) -> URL { directory.appendingPathComponent("recovery-\(slot)") }
 
@@ -66,16 +69,20 @@ final class RecoverySlot {
     return drafts
   }
 
+  /// A long document takes a while to encode and write, and this runs at
+  /// each pause in the writing, so the writer does not wait for it.
   func write(fileURL: URL?, text: String) {
     let draft: [String: String] = ["fileUrl": fileURL?.absoluteString ?? "", "text": text]
-    guard let data = try? JSONSerialization.data(withJSONObject: draft) else { return }
-    try? data.write(to: draftURL, options: .atomic)
+    writing.async { [draftURL] in
+      guard let data = try? JSONSerialization.data(withJSONObject: draft) else { return }
+      try? data.write(to: draftURL, options: .atomic)
+    }
   }
 
   /// The draft's file and text, or nil when there is none. One that cannot
   /// be read now cannot be read at any launch, so it is removed.
   func read() -> (fileURL: URL?, text: String)? {
-    guard let data = try? Data(contentsOf: draftURL) else { return nil }
+    guard let data = writing.sync(execute: { [draftURL] in try? Data(contentsOf: draftURL) }) else { return nil }
     guard let draft = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
       let text = draft["text"] as? String
     else {
@@ -86,7 +93,8 @@ final class RecoverySlot {
     return (fileURL, text)
   }
 
+  /// Waits for a write still on its way, so no draft outlives its clear.
   func clear() {
-    try? FileManager.default.removeItem(at: draftURL)
+    writing.sync { [draftURL] in try? FileManager.default.removeItem(at: draftURL) }
   }
 }

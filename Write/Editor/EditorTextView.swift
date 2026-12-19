@@ -63,8 +63,9 @@ final class EditorTextView: NSTextView, NSTextViewDelegate {
     observers.append(NotificationCenter.default.addObserver(
       forName: EditorSettings.didChange, object: nil, queue: .main
     ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.applySettings(restyle: true) }
+      MainActor.assumeIsolated { self?.restyleDelay.start() }
     })
+    restyleDelay.action = { [weak self] in self?.applySettings(restyle: true) }
     observers.append(NotificationCenter.default.addObserver(
       forName: EditorSettings.columnDidChange, object: nil, queue: .main
     ) { [weak self] _ in
@@ -111,6 +112,10 @@ final class EditorTextView: NSTextView, NSTextViewDelegate {
   // MARK: - Appearance
 
   private var theme: Theme { document.styler.theme }
+
+  /// A restyle covers the whole document. Held text size keys and a dragged
+  /// size control change the settings in bursts, and each burst is one restyle.
+  private let restyleDelay = Debouncer(.milliseconds(30))
 
   private func applySettings(restyle: Bool) {
     if restyle { document.restyle() }
@@ -238,6 +243,7 @@ final class EditorTextView: NSTextView, NSTextViewDelegate {
 
   /// Applies one edit as one undo step and leaves the selection it asks for.
   func apply(_ edit: TextEdit) {
+    defer { if edit.selection.length > 0 { ensureCaretVisible() } }
     if edit.replacement.isEmpty && edit.range.length == 0 {
       setSelectedRange(edit.selection)
       return
@@ -266,7 +272,9 @@ final class EditorTextView: NSTextView, NSTextViewDelegate {
     guard !hasMarkedText() else { return }
     let selection = selectedRange()
     document.styler.moveCaret(to: NSMaxRange(selection), in: document.storage)
-    ensureCaretVisible()
+    // Only the caret is followed. The text view scrolls for a selection the
+    // writer extends, at the end that moves, and Select All stays in place.
+    if selection.length == 0 { ensureCaretVisible() }
   }
 
   /// Bold, italic or strikethrough on or off at the caret or selection.
@@ -326,8 +334,9 @@ final class EditorTextView: NSTextView, NSTextViewDelegate {
     case .selectLineUp, .selectLineDown:
       let lines = MarkdownEdits.extendedLineSelection(document.text, selection: selection, up: command == .selectLineUp)
       setSelectedRange(lines)
-      // The line just added is what to look at, and it is at the top here.
-      if command == .selectLineUp { scrollRangeToVisible(NSRange(location: lines.location, length: 0)) }
+      // The line just added is what to look at.
+      let addedEnd = command == .selectLineUp ? lines.location : NSMaxRange(lines)
+      scrollRangeToVisible(NSRange(location: addedEnd, length: 0))
     case .moveLineUp, .moveLineDown:
       // At the edge of the text the key still does nothing else.
       if let edit = MarkdownEdits.moveLines(document.text, selection: selection, up: command == .moveLineUp) {

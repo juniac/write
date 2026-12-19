@@ -56,6 +56,22 @@ private struct FontPicker: View {
   }
 }
 
+/// The files opened last, each opened as Open would open it.
+private struct OpenRecentMenu: View {
+  var body: some View {
+    let recent = RecentFiles.shared
+    let windows = WindowManager.shared
+    Menu(L10n.openRecent) {
+      ForEach(Array(zip(recent.files, recent.titles)), id: \.0) { file, title in
+        Button(title) { windows.openFile(file) }
+      }
+      Divider()
+      Button(L10n.clearMenu) { recent.clear() }.disabled(recent.files.isEmpty)
+    }
+    .disabled(!windows.commandsEnabled)
+  }
+}
+
 private struct UpdateItem: View {
   var body: some View {
     let updater = AppUpdater.shared
@@ -93,6 +109,7 @@ struct AppCommands: Commands {
     CommandGroup(replacing: .newItem) {
       item(.newWindow, needsDocument: false) { _ in windows.newWindow() }
       item(.open, needsDocument: false) { _ in windows.showOpenPanel() }
+      OpenRecentMenu()
     }
     CommandGroup(replacing: .saveItem) {
       item(.save) { $0?.document.save() }

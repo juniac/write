@@ -187,3 +187,94 @@ struct LicenseTests {
     #expect(license.text?.contains("Copyright") == true)
   }
 }
+
+@MainActor
+struct RecentFilesTests {
+  @Test func keepsTheNewestFilesUpToTheLimit() {
+    let suite = "write.tests." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let recent = RecentFiles(defaults: defaults)
+    #expect(recent.limit == 10)
+    for number in 1...12 { recent.note(URL(fileURLWithPath: "/notes/\(number).md")) }
+    recent.note(URL(fileURLWithPath: "/notes/5.md"))
+    #expect(recent.files.map(\.lastPathComponent) == ["5.md", "12.md", "11.md", "10.md", "9.md", "8.md", "7.md", "6.md", "4.md", "3.md"])
+    recent.setLimit(2)
+    #expect(recent.limit == 5)
+    recent.setLimit(99)
+    #expect(recent.limit == 30)
+    recent.note(URL(fileURLWithPath: "/other/5.md"))
+    #expect(Array(recent.titles.prefix(2)) == ["5.md — other", "5.md — notes"])
+    let reopened = RecentFiles(defaults: defaults)
+    #expect(reopened.files == recent.files && reopened.limit == 30 && reopened.files.count == 6)
+    recent.clear()
+    #expect(RecentFiles(defaults: defaults).files.isEmpty)
+  }
+
+  @Test func listsAFileADocumentOpens() throws {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".md")
+    try "text".write(to: file, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: file) }
+    Document().open(file)
+    #expect(RecentFiles.shared.files.contains(file.resolvingSymlinksInPath().standardizedFileURL))
+  }
+
+  @Test func listsALinkAndItsTargetOnce() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let target = folder.appendingPathComponent("target.md")
+    let link = folder.appendingPathComponent("link.md")
+    try "text".write(to: target, atomically: true, encoding: .utf8)
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+    let recent = RecentFiles(defaults: nil)
+    recent.note(target)
+    recent.note(link)
+    #expect(recent.files.map(\.lastPathComponent) == ["target.md"])
+  }
+}
+
+@MainActor
+struct SavedFileTests {
+  private func temporaryFile() -> URL {
+    FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".md")
+  }
+
+  @Test func seesAnOutsideWriteOfTheSameLength() throws {
+    let file = temporaryFile()
+    defer { try? FileManager.default.removeItem(at: file) }
+    let known = try TextFile.write("first", to: file)
+    #expect(known.stamp != nil)
+    #expect(TextFile.diskMatches(file, known: known))
+    #expect(TextFile.diskMatches(file, known: try TextFile.read(file).known))
+    try "other".write(to: file, atomically: false, encoding: .utf8)
+    #expect(!TextFile.diskMatches(file, known: known))
+  }
+
+  @Test func aLongTextTypedBackToTheSavedTextIsSavedAgain() async throws {
+    let file = temporaryFile()
+    defer { try? FileManager.default.removeItem(at: file) }
+    try String(repeating: "word ", count: 50_000).write(to: file, atomically: true, encoding: .utf8)
+    let document = Document()
+    document.holdAutoSave(true)
+    document.open(file)
+    let first = NSRange(location: 0, length: 1)
+    document.storage.replaceCharacters(in: first, with: "W")
+    document.editorTextChanged()
+    #expect(document.isModified)
+    document.storage.replaceCharacters(in: first, with: "w")
+    document.editorTextChanged()
+    for _ in 0..<100 where document.isModified { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(!document.isModified)
+  }
+
+  @Test func aClearedDraftStaysCleared() throws {
+    let slot = try #require(RecoverySlot())
+    slot.write(fileURL: nil, text: "draft")
+    #expect(slot.read()?.text == "draft")
+    slot.write(fileURL: nil, text: "newer")
+    slot.clear()
+    #expect(slot.read() == nil)
+    #expect(!FileManager.default.fileExists(atPath: slot.draftURL.path))
+  }
+}

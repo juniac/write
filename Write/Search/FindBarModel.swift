@@ -21,9 +21,13 @@ final class FindBarModel {
   @ObservationIgnored weak var editor: EditorTextView?
   @ObservationIgnored private var matches = SearchMatches()
   @ObservationIgnored private let searchDelay = Debouncer(.milliseconds(150))
+  /// Writing with the bar open would otherwise search the whole document at
+  /// each keystroke.
+  @ObservationIgnored private let editDelay = Debouncer(.milliseconds(150))
 
   init() {
     searchDelay.action = { [weak self] in self?.search(selectingMatch: true) }
+    editDelay.action = { [weak self] in self?.search(selectingMatch: false) }
   }
 
   private var queryLength: Int { (query as NSString).length }
@@ -41,6 +45,7 @@ final class FindBarModel {
   /// Hides the bar and its highlights and returns the writer to the text.
   func dismiss() {
     searchDelay.stop()
+    editDelay.stop()
     guard let editor else { return }
     editor.window?.makeFirstResponder(editor)
     isOpen = false
@@ -56,6 +61,7 @@ final class FindBarModel {
       search(selectingMatch: true)
       return
     }
+    flushSearch()
     guard matches.count > 0 else { return }
     matches.step(direction)
     showCurrent(selectingMatch: true)
@@ -64,11 +70,16 @@ final class FindBarModel {
   /// Typing in the search field waits for a pause before searching, so
   /// anything that acts on the matches catches up with the field first.
   private func flushSearch() {
-    if searchDelay.isActive { search(selectingMatch: true) }
+    if searchDelay.isActive {
+      search(selectingMatch: true)
+    } else if editDelay.isActive {
+      search(selectingMatch: false)
+    }
   }
 
   private func search(selectingMatch: Bool) {
     searchDelay.stop()
+    editDelay.stop()
     guard let editor else { return }
     matches.update(starts: editor.document.searchMatches(query), queryLength: queryLength, selectFirst: selectingMatch)
     showCurrent(selectingMatch: selectingMatch)
@@ -77,7 +88,9 @@ final class FindBarModel {
   private func showCurrent(selectingMatch: Bool) {
     let start = matches.currentStart
     if selectingMatch && start >= 0 {
-      editor?.setSelectedRange(NSRange(location: start, length: matches.queryLength))
+      let match = NSRange(location: start, length: matches.queryLength)
+      editor?.setSelectedRange(match)
+      editor?.scrollRangeToVisible(match)
     }
     countText = matches.countText
     updateHighlights()
@@ -95,8 +108,12 @@ final class FindBarModel {
     editor.setSearchHighlights(matches.highlights(from: visible.location, through: NSMaxRange(visible)))
   }
 
+  /// The matches no longer fit the text, so their highlights go until the
+  /// search that follows the edits.
   func documentChanged() {
-    if isOpen { search(selectingMatch: false) }
+    guard isOpen else { return }
+    editor?.setSearchHighlights([])
+    editDelay.start()
   }
 
   /// Carries on past what was just written, so a replacement the query also
@@ -107,6 +124,7 @@ final class FindBarModel {
     guard let editor, start >= 0 else { return }
     let length = matches.queryLength
     editor.apply(MarkdownEdits.replace(editor.document.text, from: start, to: start + length, with: replacement))
+    editDelay.stop()
     matches.update(starts: editor.document.searchMatches(query), queryLength: length, selectFirst: false)
     matches.setCurrent(atOrAfter: start + (replacement as NSString).length)
     showCurrent(selectingMatch: true)
@@ -128,5 +146,6 @@ final class FindBarModel {
       position = match.start + length
     }
     editor.apply(MarkdownEdits.replace(text, from: first, to: position, with: replaced))
+    search(selectingMatch: false)
   }
 }

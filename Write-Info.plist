@@ -31,7 +31,7 @@
   <key>NSSupportsAutomaticGraphicsSwitching</key>
   <true/>
   <key>SUFeedURL</key>
-  <string>https://oeoe.io/release/write-appcast.xml</string>
+  <string>https://oeoe.io/release/macos/writer/appcast.xml</string>
   <key>SUPublicEDKey</key>
   <string>$(SPARKLE_PUBLIC_ED_KEY)</string>
   <key>ATSApplicationFontsPath</key>

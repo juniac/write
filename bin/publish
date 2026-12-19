@@ -1,0 +1,55 @@
+#!/usr/bin/env sh
+# Publishes what bin/release made to release/macos/writer/ in the oeoe-io Vercel
+# Blob store, served at https://oeoe.io/release/macos/writer/: the disk image,
+# then the appcast. Then deletes every older file there, so only the newest
+# version stays. The token comes from BLOB_READ_WRITE_TOKEN, or from .env.local
+# in the oeoe.io site repository (SITE_FOLDER).
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+UPLOAD="$ROOT/build-release/upload"
+BLOB_FOLDER="release/macos/writer"
+RELEASE_URL="https://oeoe.io/$BLOB_FOLDER"
+SITE_FOLDER="${SITE_FOLDER:-$HOME/Development/02_incubator/oeoeio/astro}"
+
+fail() {
+  echo "error: $1" >&2
+  exit 1
+}
+
+[ -f "$UPLOAD/appcast.xml" ] || fail "no appcast.xml in $UPLOAD. Run bin/release first."
+set -- "$UPLOAD"/Write-*.dmg
+[ "$#" -eq 1 ] && [ -f "$1" ] || fail "expected one Write disk image in $UPLOAD. Run bin/release first."
+DMG="$1"
+NAME="$(basename "$DMG")"
+grep -q "$RELEASE_URL/$NAME\".*sparkle:edSignature=" "$UPLOAD/appcast.xml" || fail "appcast.xml does not name $NAME with a signature"
+
+if [ -z "${BLOB_READ_WRITE_TOKEN:-}" ]; then
+  BLOB_READ_WRITE_TOKEN="$(sed -n 's/^BLOB_READ_WRITE_TOKEN=//p' "$SITE_FOLDER/.env.local" | tr -d '"')"
+fi
+[ -n "$BLOB_READ_WRITE_TOKEN" ] || fail "BLOB_READ_WRITE_TOKEN is not set"
+export BLOB_READ_WRITE_TOKEN
+
+# A published disk image never changes: it is cached for 30 days and the appcast holds its signature.
+if curl -sfI -o /dev/null "$RELEASE_URL/$NAME"; then
+  echo "Already published: $NAME"
+else
+  echo "Uploading $NAME"
+  vercel blob put "$DMG" --access public --pathname "$BLOB_FOLDER/$NAME"
+  curl -sfI -o /dev/null "$RELEASE_URL/$NAME" || fail "$NAME is not served at $RELEASE_URL"
+fi
+
+# The appcast goes after the disk image, so it never names a file that is not there.
+# It is the one file that changes, so it replaces the old one and is cached for a minute only.
+echo "Uploading appcast.xml"
+vercel blob put "$UPLOAD/appcast.xml" --access public --pathname "$BLOB_FOLDER/appcast.xml" \
+  --allow-overwrite true --cache-control-max-age 60 --content-type application/xml
+
+# The CLI prints the listing on stderr.
+vercel blob list --prefix "$BLOB_FOLDER/" --limit 1000 2>&1 | grep -oE "https://[^ ]+/$BLOB_FOLDER/[^ ]+" | while read -r url; do
+  case "$(basename "$url")" in "$NAME" | appcast.xml) continue ;; esac
+  echo "Deleting $(basename "$url")"
+  vercel blob del "$url"
+done
+
+echo "Published. Change the Write download link on the oeoe.io site to $RELEASE_URL/$NAME."

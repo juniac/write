@@ -1,17 +1,17 @@
 #!/usr/bin/env sh
 # Makes a notarized disk image and the signed appcast that offers it as an
-# update. Both go to https://oeoe.io/release/, which serves the release/ folder
-# of the oeoe-io Vercel Blob store. Uploads nothing there itself.
+# update. Both go to https://oeoe.io/release/macos/writer/, which serves that
+# folder of the oeoe-io Vercel Blob store. Uploads nothing itself: bin/publish does.
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 TEAM="64TZT848NJ"
-RELEASE_URL="https://oeoe.io/release/"
+RELEASE_URL="https://oeoe.io/release/macos/writer/"
 BUILD_DIR="$ROOT/build-release"
 ARCHIVE="$BUILD_DIR/Write.xcarchive"
 APP="$BUILD_DIR/notarized/Write.app"
-# Kept between releases: the appcast lists the earlier ones, and Sparkle makes
-# smaller delta updates from their disk images.
+# Holds what bin/publish uploads: the newest disk image, its notes and the
+# appcast. Everything older moves to old_updates.
 UPLOAD="$BUILD_DIR/upload"
 SPARKLE_TOOLS="$BUILD_DIR/xcode/SourcePackages/artifacts/sparkle/Sparkle/bin"
 
@@ -70,12 +70,22 @@ ln -s /Applications "$BUILD_DIR/dmg/Applications"
 hdiutil create -volname Write -srcfolder "$BUILD_DIR/dmg" -format UDZO -ov "$DMG"
 rm -rf "$BUILD_DIR/dmg"
 
+# Only the newest version is published, so the appcast must list nothing else.
+# No deltas either: a delta needs the older disk image.
+mkdir -p "$UPLOAD/old_updates"
+for old in "$UPLOAD"/Write*.dmg "$UPLOAD"/Write*.html "$UPLOAD"/Write*.delta "$UPLOAD"/*appcast.xml; do
+  [ -e "$old" ] || continue
+  case "$old" in "$DMG" | "$UPLOAD/Write-$VERSION.html") continue ;; esac
+  mv "$old" "$UPLOAD/old_updates/"
+done
+
 # The private key comes from the login keychain.
 "$SPARKLE_TOOLS/generate_appcast" --account io.oeoe.macos.write \
-  --download-url-prefix "$RELEASE_URL" -o "$UPLOAD/write-appcast.xml" "$UPLOAD"
-if ! grep -q "Write-$VERSION.dmg.*sparkle:edSignature=" "$UPLOAD/write-appcast.xml"; then
+  --download-url-prefix "$RELEASE_URL" --maximum-deltas 0 \
+  -o "$UPLOAD/appcast.xml" "$UPLOAD"
+if ! grep -q "Write-$VERSION.dmg.*sparkle:edSignature=" "$UPLOAD/appcast.xml"; then
   echo "The update is not signed: the private key does not match SPARKLE_PUBLIC_ED_KEY." >&2
   exit 1
 fi
 
-echo "Made $DMG and write-appcast.xml. README.md tells how to upload them."
+echo "Made $DMG and appcast.xml. Publish them with bin/publish."

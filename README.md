@@ -48,7 +48,7 @@ Security.
 ### Releasing an update
 
 Write updates itself through Sparkle. The app reads
-`https://oeoe.io/release/write-appcast.xml` and installs only what is signed with
+`https://oeoe.io/release/macos/writer/appcast.xml` and installs only what is signed with
 the private key that matches its public key. A build without a public key has no
 updater: no menu item, no update settings, and no checks.
 
@@ -71,21 +71,20 @@ bin/release
 ```
 
 It signs with the Developer ID of the team through the account in Xcode, waits
-for Apple to notarize the app, and makes `Write-VERSION.dmg` and
-`write-appcast.xml` in `build-release/upload`.
+for Apple to notarize the app, and makes `Write-VERSION.dmg` and `appcast.xml`
+in `build-release/upload`. The appcast lists the newest version only, without
+delta updates. Older files move to `build-release/upload/old_updates`.
 
-Upload both to `release/` in the Vercel Blob store of `oeoe-io`, with its
-read-write token in `BLOB_READ_WRITE_TOKEN`. The appcast goes last, so it never
-names a file that is not there yet. Upload new `.delta` files before it too.
+Then publish them:
 
 ```sh
-vercel blob put build-release/upload/Write-VERSION.dmg --access public \
-  --pathname release/Write-VERSION.dmg --rw-token "$BLOB_READ_WRITE_TOKEN"
-vercel blob put build-release/upload/write-appcast.xml --access public \
-  --pathname release/write-appcast.xml --allow-overwrite true \
-  --cache-control-max-age 60 --content-type application/xml \
-  --rw-token "$BLOB_READ_WRITE_TOKEN"
+bin/publish
 ```
+
+It uploads the disk image, then the appcast, to `release/macos/writer/` in the
+Vercel Blob store of `oeoe-io`, and deletes the older files there. The
+read-write token comes from `BLOB_READ_WRITE_TOKEN`, or from `.env.local` in the
+folder that `SITE_FOLDER` names.
 
 ### The Qt version
 

@@ -39,6 +39,9 @@ struct WriteApp: App {
     Settings {
       SettingsView()
     }
+    // Opened only on request, like the licenses below.
+    .defaultLaunchBehavior(.suppressed)
+    .restorationBehavior(.disabled)
     .commands { AppCommands() }
     // Opened only on request: not at launch, not from the last session, and
     // without the Window menu item SwiftUI would add.
